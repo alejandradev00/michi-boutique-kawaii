@@ -121,7 +121,7 @@ describe('Teclado y recarga', () => {
     assert.equal((await page.locator('#carritoCantidad').textContent()).trim(), '2');
     await page.locator('#carritoBoton').click();
     assert.equal((await page.locator('.item-cantidad').textContent()).trim(), '2');
-    assert.equal((await page.locator('#carritoTotal').textContent()).trim(), '$59.80');
+    assert.equal((await page.locator('#carritoTotal').textContent()).trim(), '$59.800');
     await page.close();
   });
 

@@ -1,10 +1,24 @@
 
-from flask import Flask, jsonify, request
+from pathlib import Path
+from flask import Flask, jsonify, request, send_from_directory
 from psycopg.rows import dict_row
 from database import get_connection
 
+# Directorio principal del proyecto
+BASE_DIR = Path(__file__).resolve().parent.parent
+
 app = Flask(__name__)
 
+# Mostrar la pagina principal de la tienda
+@app.route("/", methods=["GET"])
+def inicio():
+    return send_from_directory(BASE_DIR, "index.html")
+
+
+# Cargar los estilos del frontend
+@app.route("/styles.css", methods=["GET"])
+def estilos():
+    return send_from_directory(BASE_DIR, "styles.css")
 
 # 1. Verificar el funcionamiento del backend
 @app.route("/api/health", methods=["GET"])

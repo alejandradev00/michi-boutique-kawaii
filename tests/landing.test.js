@@ -43,7 +43,7 @@ describe('Secciones principales', () => {
   test('cada producto tiene nombre, precio y botón', () => {
     doc.querySelectorAll('.producto').forEach(p => {
       assert.ok(p.querySelector('h3').textContent.trim());
-      assert.match(p.querySelector('.precio').textContent, /^\$\d+\.\d{2}$/);
+      assert.match(p.querySelector('.precio').textContent, /^\$\d{1,3}(\.\d{3})*$/);
       assert.ok(p.querySelector('button[data-producto]'));
     });
   });

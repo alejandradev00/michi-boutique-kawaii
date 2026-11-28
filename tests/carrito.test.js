@@ -41,9 +41,9 @@ describe('Agregar productos', () => {
     assert.equal(c.items().length, 1);
     const li = c.item('sushi');
     assert.match(li.textContent, /Snacks Sushi Kawaii/);
-    assert.match(li.querySelector('.item-precio').textContent, /\$7\.99/);
+    assert.match(li.querySelector('.item-precio').textContent, /\$7\.990/);
     assert.equal(c.cantidad('sushi'), '1');
-    assert.equal(c.subtotal('sushi'), '$7.99');
+    assert.equal(c.subtotal('sushi'), '$7.990');
   });
 
   test('añadir el mismo producto otra vez sube la cantidad (no duplica la fila)', () => {
@@ -52,7 +52,7 @@ describe('Agregar productos', () => {
     c.añadir('sushi');
     assert.equal(c.items().length, 1);
     assert.equal(c.cantidad('sushi'), '2');
-    assert.equal(c.subtotal('sushi'), '$15.98');
+    assert.equal(c.subtotal('sushi'), '$15.980');
   });
 
   test('productos distintos van en filas distintas', () => {
@@ -87,7 +87,7 @@ describe('Cantidad: sumar, restar y quitar', () => {
     c.añadir('mochi');
     c.boton('mochi', 'mas').click();
     assert.equal(c.cantidad('mochi'), '2');
-    assert.equal(c.subtotal('mochi'), '$19.00');
+    assert.equal(c.subtotal('mochi'), '$19.000');
   });
 
   test('el botón − resta 1', () => {
@@ -107,7 +107,7 @@ describe('Cantidad: sumar, restar y quitar', () => {
     menos.click();
     menos.click();
     assert.equal(c.cantidad('mochi'), '1');
-    assert.equal(c.total(), '$9.50');
+    assert.equal(c.total(), '$9.500');
   });
 
   test('tope de 99 por producto', () => {
@@ -129,7 +129,7 @@ describe('Cantidad: sumar, restar y quitar', () => {
     c.boton('mochi', 'quitar').click();
     assert.equal(c.item('mochi'), null);
     assert.equal(c.items().length, 1);
-    assert.equal(c.total(), '$7.99');
+    assert.equal(c.total(), '$7.990');
   });
 });
 
@@ -139,25 +139,25 @@ describe('Total', () => {
     c.añadir('sushi'); c.añadir('sushi'); c.añadir('sushi'); // 3 × 7.99 = 23.97
     c.añadir('mochi');                                        // 9.50
     c.añadir('rascador');                                     // 44.00
-    assert.equal(c.total(), '$77.47');
+    assert.equal(c.total(), '$77.470');
   });
 
   test('se actualiza solo al sumar, restar y quitar', () => {
     const c = abrir();
     c.añadir('fresita');
-    assert.equal(c.total(), '$12.00');
+    assert.equal(c.total(), '$12.000');
     c.boton('fresita', 'mas').click();
-    assert.equal(c.total(), '$24.00');
+    assert.equal(c.total(), '$24.000');
     c.boton('fresita', 'menos').click();
-    assert.equal(c.total(), '$12.00');
+    assert.equal(c.total(), '$12.000');
     c.boton('fresita', 'quitar').click();
-    assert.equal(c.total(), '$0.00');
+    assert.equal(c.total(), '$0');
   });
 
   test('no arrastra errores de decimales (precios en centavos)', () => {
     const c = abrir(JSON.stringify({ sushi: 3, cana: 3, nube: 3 }));
     // 3×7.99 + 3×6.50 + 3×29.90 = 23.97 + 19.50 + 89.70
-    assert.equal(c.total(), '$133.17');
+    assert.equal(c.total(), '$133.170');
   });
 });
 
@@ -168,7 +168,7 @@ describe('Carrito vacío', () => {
     assert.equal(vacio.hidden, false);
     assert.match(vacio.textContent, /vac/i);
     assert.equal(c.doc.getElementById('irAPagar').disabled, true);
-    assert.equal(c.total(), '$0.00');
+    assert.equal(c.total(), '$0');
   });
 
   test('con productos el mensaje se oculta y pagar se activa', () => {
@@ -209,7 +209,7 @@ describe('Persistencia (localStorage)', () => {
     const segunda = abrir(primera.guardado());
     assert.equal(segunda.items().length, 2);
     assert.equal(segunda.cantidad('sushi'), '2');
-    assert.equal(segunda.total(), '$45.88');
+    assert.equal(segunda.total(), '$45.880');
     assert.equal(segunda.insignia().textContent.trim(), '3');
   });
 
@@ -299,7 +299,7 @@ describe('Pago simulado y confirmación', () => {
     assert.match(texto, /Snacks Sushi Kawaii/);
     assert.match(texto, /Collar Fresita/);
     assert.match(texto, /2/);
-    assert.match(texto, /\$27\.98/);
+    assert.match(texto, /\$27\.980/);
     assert.match(texto, /demostraci/i);
     assert.match(texto, /no se cobr/i);
   });
