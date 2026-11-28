@@ -194,6 +194,145 @@ def obtener_producto(id_producto):
         }), 500
 
 
+# 6. Validar los datos de un pedido
+def validar_pedido(datos):
+    if not isinstance(datos, dict):
+        return "Datos del pedido invalidos"
+
+    cliente = datos.get("cliente")
+    productos = datos.get("productos")
+
+    if not isinstance(cliente, dict):
+        return "Datos del cliente obligatorios"
+
+    campos = {
+        "nombre": 100,
+        "email": 120,
+        "telefono": 20,
+        "direccion": 200,
+        "comuna": 60
+    }
+
+    for campo, maximo in campos.items():
+        valor = cliente.get(campo)
+
+        if not isinstance(valor, str) or not valor.strip():
+            return f"El campo {campo} es obligatorio"
+
+        if len(valor.strip()) > maximo:
+            return f"El campo {campo} es demasiado largo"
+
+    if cliente.get("acepta_terminos") is not True:
+        return "Debe aceptar los terminos y condiciones"
+
+    if not isinstance(productos, list) or not productos:
+        return "El carrito esta vacio"
+
+    ids = set()
+
+    for producto in productos:
+        if not isinstance(producto, dict):
+            return "Producto invalido"
+
+        id_producto = producto.get("id_producto")
+        cantidad = producto.get("cantidad")
+
+        if type(id_producto) is not int:
+            return "Identificador de producto invalido"
+
+        if not 1 <= id_producto <= 2147483647:
+            return "Identificador de producto invalido"
+
+        if type(cantidad) is not int:
+            return "Cantidad invalida"
+
+        if not 1 <= cantidad <= 99:
+            return "La cantidad debe estar entre 1 y 99"
+
+        if id_producto in ids:
+            return "Existen productos duplicados"
+
+        ids.add(id_producto)
+
+    return None
+
+# 7. Registrar un pedido
+@app.route("/api/pedidos", methods=["POST"])
+def crear_pedido():
+
+    datos = request.get_json(silent=True)
+
+    error = validar_pedido(datos)
+
+    if error:
+        return jsonify({
+            "status": "error",
+            "message": error
+        }), 400
+
+    try:
+        total = 0
+        detalles = []
+
+        with get_connection() as conn:
+            with conn.cursor(row_factory=dict_row) as cursor:
+
+                for item in datos["productos"]:
+
+                    id_producto = item["id_producto"]
+                    cantidad = item["cantidad"]
+
+                    cursor.execute("""
+                        SELECT id_producto, nombre, precio, stock
+                        FROM producto
+                        WHERE id_producto = %s
+                        AND activo = TRUE
+                    """, (id_producto,))
+
+                    producto = cursor.fetchone()
+
+                    if producto is None:
+                        return jsonify({
+                            "status": "error",
+                            "message": "Producto no encontrado",
+                            "id_producto": id_producto
+                        }), 404
+
+                    if cantidad > producto["stock"]:
+                        return jsonify({
+                            "status": "error",
+                            "message": "Stock insuficiente",
+                            "producto": producto["nombre"],
+                            "stock_disponible": producto["stock"],
+                            "cantidad_solicitada": cantidad
+                        }), 409
+
+                    subtotal = producto["precio"] * cantidad
+                    total += subtotal
+
+                    detalles.append({
+                        "id_producto": id_producto,
+                        "nombre": producto["nombre"],
+                        "cantidad": cantidad,
+                        "precio_unitario": producto["precio"],
+                        "subtotal": subtotal
+                    })
+
+        return jsonify({
+            "status": "ok",
+            "message": "Pedido y stock validados correctamente",
+            "total": total,
+            "productos": detalles
+        }), 200
+
+    except Exception:
+        app.logger.exception("Error al validar pedido")
+
+        return jsonify({
+            "status": "error",
+            "message": "No se pudo procesar el pedido"
+        }), 500
+
 # Ejecutar el servidor local
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5000, debug=True)
