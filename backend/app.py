@@ -273,11 +273,16 @@ def crear_pedido():
     try:
         total = 0
         detalles = []
+        cliente = datos["cliente"]
 
         with get_connection() as conn:
             with conn.cursor(row_factory=dict_row) as cursor:
 
-                for item in datos["productos"]:
+                # Validar productos y bloquear filas
+                for item in sorted(
+                    datos["productos"],
+                    key=lambda p: p["id_producto"]
+                ):
 
                     id_producto = item["id_producto"]
                     cantidad = item["cantidad"]
@@ -287,6 +292,7 @@ def crear_pedido():
                         FROM producto
                         WHERE id_producto = %s
                         AND activo = TRUE
+                        FOR UPDATE
                     """, (id_producto,))
 
                     producto = cursor.fetchone()
@@ -318,19 +324,100 @@ def crear_pedido():
                         "subtotal": subtotal
                     })
 
+                # Validar limite del total en PostgreSQL
+                if total > 2147483647:
+                    return jsonify({
+                        "status": "error",
+                        "message": "El total supera el limite permitido"
+                    }), 400
+
+                # Registrar o identificar cliente
+                cursor.execute("""
+                    INSERT INTO cliente (
+                        nombre,
+                        email,
+                        telefono,
+                        direccion,
+                        comuna,
+                        acepta_terminos
+                    )
+                    VALUES (%s, %s, %s, %s, %s, %s)
+                    ON CONFLICT (email)
+                    DO UPDATE SET email = EXCLUDED.email
+                    RETURNING id_cliente
+                """, (
+                    cliente["nombre"].strip(),
+                    cliente["email"].strip().lower(),
+                    cliente["telefono"].strip(),
+                    cliente["direccion"].strip(),
+                    cliente["comuna"].strip(),
+                    cliente["acepta_terminos"]
+                ))
+
+                id_cliente = cursor.fetchone()["id_cliente"]
+
+                # Registrar pedido
+                cursor.execute("""
+                    INSERT INTO pedido (
+                        id_cliente,
+                        estado,
+                        total
+                    )
+                    VALUES (%s, %s, %s)
+                    RETURNING id_pedido
+                """, (
+                    id_cliente,
+                    "pendiente",
+                    total
+                ))
+
+                id_pedido = cursor.fetchone()["id_pedido"]
+
+                # Registrar detalles y descontar stock
+                for detalle in detalles:
+
+                    cursor.execute("""
+                        INSERT INTO detalle_pedido (
+                            id_pedido,
+                            id_producto,
+                            cantidad,
+                            precio_unitario,
+                            subtotal
+                        )
+                        VALUES (%s, %s, %s, %s, %s)
+                    """, (
+                        id_pedido,
+                        detalle["id_producto"],
+                        detalle["cantidad"],
+                        detalle["precio_unitario"],
+                        detalle["subtotal"]
+                    ))
+
+                    cursor.execute("""
+                        UPDATE producto
+                        SET stock = stock - %s
+                        WHERE id_producto = %s
+                    """, (
+                        detalle["cantidad"],
+                        detalle["id_producto"]
+                    ))
+
         return jsonify({
             "status": "ok",
-            "message": "Pedido y stock validados correctamente",
+            "message": "Pedido registrado correctamente",
+            "id_pedido": id_pedido,
+            "id_cliente": id_cliente,
+            "estado": "pendiente",
             "total": total,
             "productos": detalles
-        }), 200
+        }), 201
 
     except Exception:
-        app.logger.exception("Error al validar pedido")
+        app.logger.exception("Error al registrar pedido")
 
         return jsonify({
             "status": "error",
-            "message": "No se pudo procesar el pedido"
+            "message": "No se pudo registrar el pedido"
         }), 500
 
 # Ejecutar el servidor local
