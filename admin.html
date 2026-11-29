@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Administración | Michi Boutique Kawaii</title>
+<style>
+*{box-sizing:border-box}body{font:16px system-ui,sans-serif;background:#fff6fb;color:#4a2f5e;margin:0}header{background:#ffd6e8;padding:20px;border-bottom:3px solid}main{max-width:900px;margin:35px auto;padding:20px}section{background:white;border:3px solid;border-radius:24px;padding:24px;box-shadow:6px 6px #cdb8f5}#login{max-width:440px;margin:auto}label{display:block;margin:12px 0}input,button{font:inherit;padding:12px;border:2px solid #4a2f5e;border-radius:12px}input{width:100%}button{background:#ff9cc9;cursor:pointer}button:disabled{opacity:.6}article{padding:20px;border-radius:16px;background:#ffd6e8;border:2px solid}article:nth-child(2){background:#cdb8f5}article:nth-child(3){background:#b5ebd7}article:nth-child(4){background:#fff1a6}article strong{display:block;font-size:2rem}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:16px}a{color:inherit}[hidden]{display:none!important}
+</style>
+<header><strong>🐱 Michi Boutique Kawaii · Administración</strong></header>
+<main><section id="login"><h1>Iniciar sesión</h1><form id="form"><label>Usuario<input name="usuario" autocomplete="username" maxlength="50" required></label><label>Contraseña<input name="password" type="password" autocomplete="current-password" maxlength="256" required></label><button>Ingresar</button></form></section>
+<section id="panel" hidden><h1>Panel de administración</h1><p id="saludo"></p><div class="grid"><article>Productos activos<strong id="productos">—</strong></article><article>Pedidos<strong id="pedidos">—</strong></article><article>Pendientes<strong id="pendientes">—</strong></article><article>Stock bajo<strong id="alertas">—</strong></article></div><p><button id="salir">Cerrar sesión</button></p></section><p id="aviso" role="status"></p><a href="/">Volver a la tienda</a></main>
+<script>
+const el=id=>document.getElementById(id);let csrf="";
+async function api(ruta, opciones={}){const r=await fetch("/api/admin/"+ruta,opciones);const d=await r.json();if(!r.ok)throw new Error(d.message||"Error de servidor");return d;}
+async function mostrar(d){csrf=d.csrf;el("login").hidden=true;el("panel").hidden=false;el("saludo").textContent="Bienvenido, "+d.usuario;try{const {resumen}=await api("resumen");for(const k of ["productos","pedidos","pendientes","alertas"])el(k).textContent=resumen[k];}catch(e){el("aviso").textContent=e.message;}}
+el("form").addEventListener("submit",async e=>{e.preventDefault();const b=e.target.querySelector("button");b.disabled=true;el("aviso").textContent="";try{const d=await api("login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.fromEntries(new FormData(e.target)))});e.target.reset();await mostrar(d);}catch(e){el("aviso").textContent=e.message;}finally{b.disabled=false;}});
+el("salir").addEventListener("click",async()=>{try{await api("logout",{method:"POST",headers:{"X-CSRF-Token":csrf}});csrf="";el("panel").hidden=true;el("login").hidden=false;el("aviso").textContent="Sesión cerrada";}catch(e){el("aviso").textContent=e.message;}});
+api("sesion").then(mostrar).catch(()=>{});
+</script></html>

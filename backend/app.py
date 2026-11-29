@@ -1,13 +1,30 @@
 
 from pathlib import Path
-from flask import Flask, jsonify, request, send_from_directory
+import os
+import hmac
+import secrets
+from dotenv import load_dotenv
+from datetime import timedelta
+from functools import wraps
+from flask import Flask, jsonify, request, send_from_directory, session
 from psycopg.rows import dict_row
 from database import get_connection
+from werkzeug.security import check_password_hash
 
 # Directorio principal del proyecto
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+load_dotenv(Path(__file__).resolve().parent / ".env")
+
 app = Flask(__name__)
+app.config.update(
+    SECRET_KEY=os.getenv("SECRET_KEY"),
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Strict",
+    SESSION_COOKIE_SECURE=os.getenv("COOKIE_SECURE", "false").lower() == "true",
+    PERMANENT_SESSION_LIFETIME=timedelta(hours=2),
+)
+
 
 # Mostrar la pagina principal de la tienda
 @app.route("/", methods=["GET"])
@@ -419,6 +436,94 @@ def crear_pedido():
             "status": "error",
             "message": "No se pudo registrar el pedido"
         }), 500
+
+
+# 8. Autenticacion administrativa
+def admin_requerido(func):
+    @wraps(func)
+    def protegido(*args, **kwargs):
+        if not session.get("id_admin"):
+            return jsonify(status="error", message="Sesion requerida"), 401
+        if request.method not in ("GET", "HEAD", "OPTIONS"):
+            token = request.headers.get("X-CSRF-Token", "")
+            if not hmac.compare_digest(token, session.get("csrf", "")) or not token:
+                return jsonify(status="error", message="Token CSRF invalido"), 403
+        return func(*args, **kwargs)
+    return protegido
+
+
+@app.get("/admin")
+def admin_pagina():
+    return send_from_directory(BASE_DIR, "admin.html")
+
+
+@app.post("/api/admin/login")
+def admin_login():
+    if not app.secret_key:
+        return jsonify(status="error", message="Falta configurar SECRET_KEY"), 503
+    if not request.is_json:
+        return jsonify(status="error", message="Se requiere JSON"), 415
+    datos = request.get_json(silent=True)
+    if not isinstance(datos, dict):
+        return jsonify(status="error", message="Datos invalidos"), 400
+    usuario, password = datos.get("usuario"), datos.get("password")
+    if not isinstance(usuario, str) or not isinstance(password, str) or not 1 <= len(usuario.strip()) <= 50 or not 1 <= len(password) <= 256:
+        return jsonify(status="error", message="Credenciales invalidas"), 400
+    try:
+        with get_connection() as conn:
+            with conn.cursor(row_factory=dict_row) as cursor:
+                cursor.execute("SELECT id_admin, usuario, password_hash FROM administrador WHERE usuario = %s", (usuario.strip(),))
+                admin = cursor.fetchone()
+        if not admin or not check_password_hash(admin["password_hash"], password):
+            return jsonify(status="error", message="Credenciales invalidas"), 401
+        session.clear()
+        session.permanent = True
+        session["id_admin"] = admin["id_admin"]
+        session["usuario"] = admin["usuario"]
+        session["csrf"] = secrets.token_urlsafe(32)
+        return jsonify(status="ok", usuario=admin["usuario"], csrf=session["csrf"])
+    except Exception:
+        app.logger.exception("Error de autenticacion")
+        return jsonify(status="error", message="No se pudo iniciar sesion"), 500
+
+
+@app.get("/api/admin/sesion")
+@admin_requerido
+def admin_sesion():
+    return jsonify(status="ok", usuario=session["usuario"], csrf=session["csrf"])
+
+
+@app.post("/api/admin/logout")
+@admin_requerido
+def admin_logout():
+    session.clear()
+    return jsonify(status="ok")
+
+
+@app.get("/api/admin/resumen")
+@admin_requerido
+def admin_resumen():
+    try:
+        with get_connection() as conn:
+            with conn.cursor(row_factory=dict_row) as cursor:
+                cursor.execute("""SELECT
+                    (SELECT COUNT(*) FROM producto WHERE activo) AS productos,
+                    (SELECT COUNT(*) FROM pedido) AS pedidos,
+                    (SELECT COUNT(*) FROM pedido WHERE estado = 'pendiente') AS pendientes,
+                    (SELECT COUNT(*) FROM v_alerta_stock) AS alertas""")
+                resumen = cursor.fetchone()
+        return jsonify(status="ok", resumen=resumen)
+    except Exception:
+        app.logger.exception("Error de resumen administrativo")
+        return jsonify(status="error", message="No se pudo cargar el resumen"), 500
+
+
+@app.after_request
+def admin_no_cache(response):
+    if request.path.startswith("/api/admin/") or request.path == "/admin":
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
 
 # Ejecutar el servidor local
 if __name__ == "__main__":
