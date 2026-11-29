@@ -525,6 +525,146 @@ def admin_no_cache(response):
     return response
 
 
+# 9. Gestion administrativa
+from psycopg.errors import ForeignKeyViolation, NumericValueOutOfRange
+
+
+def error_admin(mensaje, codigo=400):
+    return jsonify(status='error', message=mensaje), codigo
+
+
+def operacion_admin(func):
+    @wraps(func)
+    def ejecutar(*args, **kwargs):
+        try:
+            return func(*args, **kwargs)
+        except ForeignKeyViolation:
+            return error_admin('Categoria inexistente')
+        except NumericValueOutOfRange:
+            return error_admin('Valor numerico fuera de rango', 409)
+        except Exception:
+            app.logger.exception('Error administrativo')
+            return error_admin('No se pudo completar la operacion', 500)
+    return ejecutar
+
+
+@app.get('/api/admin/productos')
+@admin_requerido
+@operacion_admin
+def admin_productos():
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as c:
+            c.execute('SELECT p.*, c.nombre AS categoria FROM producto p JOIN categoria c USING (id_categoria) ORDER BY id_producto')
+            productos = c.fetchall()
+            c.execute('SELECT id_categoria, nombre FROM categoria ORDER BY nombre')
+            categorias = c.fetchall()
+    return jsonify(status='ok', productos=productos, categorias=categorias)
+
+
+@app.post('/api/admin/productos')
+@app.put('/api/admin/productos/<int:id_producto>')
+@admin_requerido
+@operacion_admin
+def admin_guardar_producto(id_producto=None):
+    d = request.get_json(silent=True)
+    if not isinstance(d, dict):
+        return error_admin('Datos invalidos')
+    for campo, minimo in [('id_categoria',1),('precio',1),('stock',0),('stock_minimo',0)]:
+        if type(d.get(campo)) is not int or not minimo <= d[campo] <= 2147483647:
+            return error_admin('Valor invalido: '+campo)
+    for campo, limite in [('nombre',100),('descripcion',5000),('imagen_url',255)]:
+        if not isinstance(d.get(campo), str) or len(d[campo].strip()) > limite:
+            return error_admin('Texto invalido: '+campo)
+    if not d['nombre'].strip() or type(d.get('activo')) is not bool:
+        return error_admin('Nombre y estado activo obligatorios')
+    valores = tuple(d[k].strip() if isinstance(d[k],str) else d[k] for k in ('id_categoria','nombre','descripcion','precio','stock','stock_minimo','imagen_url','activo'))
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as c:
+            if id_producto is None:
+                c.execute('INSERT INTO producto (id_categoria,nombre,descripcion,precio,stock,stock_minimo,imagen_url,activo) VALUES (%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id_producto', valores)
+            else:
+                if not 1 <= id_producto <= 2147483647:
+                    return error_admin('Producto inexistente',404)
+                anterior = d.get('stock_anterior')
+                if type(anterior) is not int or not 0 <= anterior <= 2147483647:
+                    return error_admin('Stock anterior obligatorio')
+                c.execute('UPDATE producto SET id_categoria=%s,nombre=%s,descripcion=%s,precio=%s,stock=%s,stock_minimo=%s,imagen_url=%s,activo=%s WHERE id_producto=%s AND stock=%s RETURNING id_producto', valores+(id_producto,anterior))
+            fila=c.fetchone()
+            if not fila:
+                return error_admin('Producto inexistente o stock cambiado; recarga y vuelve a editar',409)
+    return jsonify(status='ok', **fila), 201 if id_producto is None else 200
+
+
+@app.get('/api/admin/pedidos')
+@admin_requerido
+@operacion_admin
+def admin_pedidos():
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as c:
+            c.execute('SELECT p.*, c.nombre AS cliente, c.email FROM pedido p JOIN cliente c USING (id_cliente) ORDER BY id_pedido DESC')
+            filas=c.fetchall()
+    return jsonify(status='ok', pedidos=filas)
+
+
+@app.get('/api/admin/pedidos/<int:id_pedido>')
+@admin_requerido
+@operacion_admin
+def admin_detalle(id_pedido):
+    if not 1 <= id_pedido <= 2147483647:
+        return error_admin('Pedido inexistente',404)
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as c:
+            c.execute('SELECT p.*, c.nombre AS cliente,c.email,c.telefono,c.direccion,c.comuna FROM pedido p JOIN cliente c USING (id_cliente) WHERE id_pedido=%s',(id_pedido,))
+            pedido=c.fetchone()
+            if not pedido:
+                return error_admin('Pedido inexistente',404)
+            c.execute('SELECT d.*, p.nombre FROM detalle_pedido d JOIN producto p USING (id_producto) WHERE id_pedido=%s ORDER BY id_detalle',(id_pedido,))
+            detalles=c.fetchall()
+    return jsonify(status='ok', pedido=pedido, detalles=detalles)
+
+
+TRANSICIONES={'pendiente':('confirmado','cancelado'),'confirmado':('enviado','cancelado'),'enviado':('entregado',),'entregado':(),'cancelado':()}
+
+@app.patch('/api/admin/pedidos/<int:id_pedido>')
+@admin_requerido
+@operacion_admin
+def admin_estado(id_pedido):
+    d=request.get_json(silent=True)
+    nuevo=d.get('estado') if isinstance(d,dict) else None
+    if not isinstance(nuevo,str) or nuevo not in TRANSICIONES:
+        return error_admin('Estado invalido')
+    if not 1 <= id_pedido <= 2147483647:
+        return error_admin('Pedido inexistente',404)
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as c:
+            c.execute('SELECT estado FROM pedido WHERE id_pedido=%s FOR UPDATE',(id_pedido,))
+            fila=c.fetchone()
+            if not fila:
+                return error_admin('Pedido inexistente',404)
+            actual=fila['estado']
+            if nuevo == actual:
+                return jsonify(status='ok', estado=actual)
+            if nuevo not in TRANSICIONES[actual]:
+                return error_admin('Cambio de estado no permitido',409)
+            if nuevo == 'cancelado':
+                c.execute('SELECT id_producto,cantidad FROM detalle_pedido WHERE id_pedido=%s ORDER BY id_producto',(id_pedido,))
+                for item in c.fetchall():
+                    c.execute('UPDATE producto SET stock=stock+%s WHERE id_producto=%s',(item['cantidad'],item['id_producto']))
+            c.execute('UPDATE pedido SET estado=%s WHERE id_pedido=%s',(nuevo,id_pedido))
+    return jsonify(status='ok', estado=nuevo)
+
+
+@app.get('/api/admin/alertas')
+@admin_requerido
+@operacion_admin
+def admin_alertas():
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as c:
+            c.execute('SELECT * FROM v_alerta_stock ORDER BY stock,id_producto')
+            filas=c.fetchall()
+    return jsonify(status='ok', alertas=filas)
+
+
 # Ejecutar el servidor local
 if __name__ == "__main__":
     app.run(host="127.0.0.1", port=5000, debug=True)
