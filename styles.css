@@ -306,3 +306,13 @@ body.modal-abierto { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* Formulario de pedido conectado a la API */
+.pedido-form { display: grid; gap: .8rem; text-align: left; }
+.pedido-form[hidden], .pedido-error[hidden], #volverTienda[hidden], .producto[hidden] { display: none; }
+.pedido-form label { display: grid; gap: .25rem; font-weight: 700; }
+.pedido-form input:not([type="checkbox"]) { width: 100%; min-width: 0; font: inherit; color: var(--texto); background: var(--fondo); border: 2px solid var(--texto); border-radius: 12px; padding: .6rem .8rem; }
+.pedido-form .pedido-terminos { display: flex; align-items: flex-start; gap: .6rem; font-size: .9rem; }
+.pedido-terminos input { flex: none; width: 20px; height: 20px; accent-color: var(--texto); }
+.pedido-error { color: #8b1744; background: var(--rosa-suave); border: 2px solid currentColor; border-radius: 12px; padding: .7rem; margin: 0; }
+.pedido-form button:disabled { opacity: .55; cursor: wait; transform: none; }

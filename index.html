@@ -244,19 +244,30 @@
     <ul class="carrito-lista" id="carritoLista"></ul>
     <div class="carrito-pie">
       <p class="carrito-total"><span>Total</span> <strong id="carritoTotal">$0.00</strong></p>
-      <button class="btn" id="irAPagar" disabled>Ir a pagar mi pedido</button>
+      <button class="btn" id="irAPagar" disabled>Finalizar mi pedido</button>
     </div>
   </aside>
 
-  <!-- CONFIRMACIÓN SIMULADA (no se cobra nada ni se piden datos de tarjeta) -->
+  <!-- FORMULARIO Y CONFIRMACIÓN DEL PEDIDO -->
   <div class="confirmacion" id="confirmacion" role="dialog" aria-modal="true" aria-labelledby="confirmacionTitulo" tabindex="-1" hidden>
     <div class="confirmacion-caja">
       <div class="confirmacion-emoji" aria-hidden="true">🎉</div>
       <h2 id="confirmacionTitulo" tabindex="-1">¡Gracias por tu pedido!</h2>
-      <p class="confirmacion-aviso">Esto es una demostración: no se cobró nada y no guardamos datos de pago.</p>
+      <p class="confirmacion-aviso" id="confirmacionAviso">Revisa tu pedido. No se realizará ningún cobro en línea.</p>
       <ul class="carrito-lista" id="confirmacionLista"></ul>
       <p class="carrito-total"><span>Total</span> <strong id="confirmacionTotal">$0.00</strong></p>
-      <button class="btn" id="volverTienda">Volver a la tienda</button>
+      <form id="formPedido" class="pedido-form">
+        <label>Nombre completo<input name="nombre" autocomplete="name" maxlength="100" required></label>
+        <label>Correo electrónico<input name="email" type="email" autocomplete="email" maxlength="120" required></label>
+        <label>Teléfono<input name="telefono" type="tel" autocomplete="tel" maxlength="20" required></label>
+        <label>Dirección<input name="direccion" autocomplete="street-address" maxlength="200" required></label>
+        <label>Comuna<input name="comuna" autocomplete="address-level2" maxlength="60" required></label>
+        <label class="pedido-terminos"><input name="acepta_terminos" type="checkbox" required> Acepto las condiciones de esta demostración: se registrará un pedido pendiente y no se efectuará ningún cobro.</label>
+        <p id="pedidoError" role="alert" class="pedido-error" hidden></p>
+        <button class="btn" id="confirmarPedido" type="submit">Confirmar mi pedido 🐾</button>
+        <button class="btn btn-secundario" id="volverCarrito" type="button">Volver al carrito</button>
+      </form>
+      <button class="btn" id="volverTienda" hidden>Volver a la tienda</button>
     </div>
   </div>
 
@@ -307,6 +318,8 @@
     const panel = el('carrito'), fondo = el('carritoFondo'), botonCarrito = el('carritoBoton');
     const lista = el('carritoLista'), vacio = el('carritoVacio'), botonPagar = el('irAPagar');
     const confirmacion = el('confirmacion');
+    const formPedido = el('formPedido');
+    let enviandoPedido = false;
 
     const datos = id => {
       const b = botonesProducto.get(id);
@@ -430,6 +443,11 @@
       if (devolverFoco) botonCarrito.focus();
     }
     function abrirConfirmacion() {
+      el('confirmacionTitulo').textContent = 'Finalizar mi pedido';
+      el('confirmacionAviso').textContent = 'Revisa tu pedido. No se realizará ningún cobro en línea.';
+      formPedido.hidden = false;
+      el('volverTienda').hidden = true;
+      el('pedidoError').hidden = true;
       let total = 0;
       el('confirmacionLista').replaceChildren(...[...carrito].map(([id, q]) => {
         const { nombre, centavos, emoji } = datos(id);
@@ -447,13 +465,65 @@
       actualizarFondo();
       el('confirmacionTitulo').focus();
     }
-    function terminarPedidoSimulado() {
-      carrito.clear();
-      cambiar();
+    function cerrarConfirmacion() {
+      if (enviandoPedido) return;
+      const pendiente = !formPedido.hidden;
       confirmacion.hidden = true;
       actualizarFondo();
-      botonCarrito.focus();
+      if (pendiente) abrirPanel(); else botonCarrito.focus();
     }
+
+    formPedido.addEventListener('submit', async e => {
+      e.preventDefault();
+      if (enviandoPedido || !carrito.size) return;
+      const campos = new FormData(formPedido);
+      const cliente = Object.fromEntries(['nombre', 'email', 'telefono', 'direccion', 'comuna'].map(c => [c, campos.get(c).trim()]));
+      cliente.acepta_terminos = campos.has('acepta_terminos');
+      const productos = [...carrito].map(([id, cantidad]) => ({ id_producto: Number(botonesProducto.get(id).dataset.dbId), cantidad }));
+      const error = el('pedidoError');
+      error.hidden = true;
+      enviandoPedido = true;
+      const controles = [...formPedido.elements];
+      controles.forEach(c => c.disabled = true);
+      el('confirmarPedido').textContent = 'Registrando pedido…';
+      try {
+        const respuesta = await fetch('/api/pedidos', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({cliente, productos})
+        });
+        const resultado = await respuesta.json();
+        if (respuesta.status !== 201 || resultado.status !== 'ok') {
+          error.textContent = (resultado.message || 'No se pudo registrar el pedido') + (resultado.producto ? ': ' + resultado.producto + ' (disponibles: ' + resultado.stock_disponible + ')' : '');
+          error.hidden = false;
+          return;
+        }
+        // El servidor es la fuente definitiva de precios y totales.
+        el('confirmacionLista').replaceChildren(...resultado.productos.map(p => {
+          const li = crear('li', 'carrito-item');
+          const info = crear('div', 'item-info');
+          info.append(crear('strong', 'item-nombre', p.nombre), crear('span', 'item-precio', p.cantidad + ' × ' + dinero(Number(p.precio_unitario) * 100)));
+          li.append(crear('span', 'item-emoji', '🐾'), info, crear('span', 'item-subtotal', dinero(Number(p.subtotal) * 100)));
+          return li;
+        }));
+        el('confirmacionTotal').textContent = dinero(Number(resultado.total) * 100);
+        el('confirmacionTitulo').textContent = '¡Gracias por tu pedido!';
+        el('confirmacionAviso').textContent = 'Pedido N.º ' + resultado.id_pedido + ' registrado. Estado: pendiente. No se realizó ningún cobro.';
+        carrito.clear();
+        cambiar();
+        formPedido.reset();
+        formPedido.hidden = true;
+        el('volverTienda').hidden = false;
+        el('confirmacionTitulo').focus();
+        await cargarCatalogo();
+      } catch (e) {
+        error.textContent = 'No se pudo confirmar la respuesta del servidor. Verifica si el pedido fue registrado antes de volver a enviarlo.';
+        error.hidden = false;
+      } finally {
+        enviandoPedido = false;
+        controles.forEach(c => c.disabled = false);
+        el('confirmarPedido').textContent = 'Confirmar mi pedido 🐾';
+      }
+    });
 
     botonCarrito.addEventListener('click', abrirPanel);
     el('carritoCerrar').addEventListener('click', () => cerrarPanel());
@@ -463,7 +533,8 @@
       cerrarPanel(false);
       abrirConfirmacion();
     });
-    el('volverTienda').addEventListener('click', terminarPedidoSimulado);
+    el('volverTienda').addEventListener('click', cerrarConfirmacion);
+    el('volverCarrito').addEventListener('click', cerrarConfirmacion);
 
     lista.addEventListener('click', e => {
       const b = e.target.closest('button[data-accion]');
@@ -498,11 +569,11 @@
       const dialogo = dialogoAbierto();
       if (!dialogo) return;
       if (e.key === 'Escape') {
-        if (dialogo === confirmacion) terminarPedidoSimulado(); else cerrarPanel();
+        if (dialogo === confirmacion) cerrarConfirmacion(); else cerrarPanel();
         return;
       }
       if (e.key !== 'Tab') return;
-      const enfocables = [...dialogo.querySelectorAll('button:not([disabled]), [href], input, [tabindex]:not([tabindex="-1"])')];
+      const enfocables = [...dialogo.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])')].filter(n => !n.closest('[hidden]'));
       if (!enfocables.length) { e.preventDefault(); return; }
       const primero = enfocables[0], ultimo = enfocables[enfocables.length - 1];
       const enLista = enfocables.includes(document.activeElement);
@@ -543,6 +614,8 @@
                     return;
                 }
 
+                tarjeta.hidden = false;
+                botonesProducto.set(boton.dataset.id, boton);
                 boton.dataset.producto = producto.nombre;
                 boton.dataset.precio = String(producto.precio);
                 boton.dataset.stock = String(producto.stock);
@@ -571,9 +644,7 @@
 
                 boton.disabled = producto.stock <= 0;
 
-                if (producto.stock <= 0) {
-                    boton.textContent = 'Sin stock';
-                }
+                boton.textContent = producto.stock <= 0 ? 'Sin stock' : 'Añadir';
             });
 
             guardarCarrito();
@@ -598,7 +669,7 @@
         agregar(boton.dataset.id);
         boton.textContent = '¡Añadido! 💖';
         clearTimeout(temporizador);
-        temporizador = setTimeout(() => { boton.textContent = original; }, 1500);
+        temporizador = setTimeout(() => { boton.textContent = boton.disabled ? 'Sin stock' : original; }, 1500);
       });
     });
 

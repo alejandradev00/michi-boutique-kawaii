@@ -15,6 +15,19 @@ async function abrir(ancho, alto) {
   const errores = [];
   page.on('pageerror', e => errores.push(e.message));
   page.on('console', m => { if (m.type() === 'error' && !/fonts\.g/.test(m.text())) errores.push(m.text()); });
+  await page.addInitScript(() => {
+    const original = window.fetch.bind(window);
+    window.fetch = async (url, opciones) => {
+      const catalogo = [...document.querySelectorAll('[data-db-id]')].map(b=>({id_producto:Number(b.dataset.dbId),nombre:b.dataset.producto,precio:Number(b.dataset.precio),stock:99}));
+      if (url === '/api/productos') return new Response(JSON.stringify({status:'ok',productos:catalogo}));
+      if (url === '/api/pedidos') {
+        const pedido = JSON.parse(opciones.body); window.pedidoPrueba = pedido;
+        const productos = pedido.productos.map(p=>{const c=catalogo.find(x=>x.id_producto===p.id_producto);return {...p,nombre:c.nombre,precio_unitario:c.precio,subtotal:c.precio*p.cantidad};});
+        return new Response(JSON.stringify({status:'ok',id_pedido:42,total:productos.reduce((a,p)=>a+p.subtotal,0),productos}),{status:201});
+      }
+      return original(url,opciones);
+    };
+  });
   await page.goto(url);
   return { page, errores };
 }
@@ -64,6 +77,14 @@ for (const [nombre, ancho, alt] of [['Celular (375px)', 375, 700], ['Computador 
       await page.locator('#irAPagar').click();
       assert.ok(await page.locator('#confirmacion').isVisible());
       assert.ok(await page.locator('#confirmacion').getByText(/demostraci/i).first().isVisible());
+      for (const [campo,valor] of Object.entries({nombre:'Cliente Prueba',email:'prueba@example.com',telefono:'+56912345678',direccion:'Calle 123',comuna:'Lampa'})) {
+        await page.locator(`#formPedido [name="${campo}"]`).fill(valor);
+      }
+      await page.locator('#formPedido [name="acepta_terminos"]').check();
+      await page.locator('#confirmarPedido').click();
+      await page.locator('#volverTienda').waitFor({state:'visible'});
+      assert.match(await page.locator('#confirmacionAviso').textContent(), /42/);
+      assert.equal(await page.evaluate(()=>window.pedidoPrueba.productos.length),6);
       const sobra = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       assert.ok(sobra <= 0, `sobran ${sobra}px`);
       assert.ok(await page.locator('#volverTienda').isVisible() || (await page.locator('#volverTienda').scrollIntoViewIfNeeded(), true));

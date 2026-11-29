@@ -8,18 +8,29 @@ const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const CLAVE = 'michi-carrito';
 
 // Abre la página; `guardado` simula lo que ya había en localStorage antes de cargar.
-function abrir(guardado) {
+function abrir(guardado, responder) {
+  const pedidos = [];
+  const catalogo = [...html.matchAll(/data-producto="([^"]+)" data-id="[^"]+" data-db-id="(\d+)" data-precio="(\d+)"/g)].map(m => ({nombre:m[1], id_producto:Number(m[2]), precio:Number(m[3]), stock:99}));
   const dom = new JSDOM(html, {
     url: 'http://localhost/',
     runScripts: 'dangerously',
     pretendToBeVisual: true,
     beforeParse(w) {
+      w.fetch = async (url, opciones) => {
+        if (url === '/api/productos') return {ok:true, json:async()=>({status:'ok', productos:catalogo})};
+        assert.equal(url, '/api/pedidos');
+        assert.equal(opciones.method, 'POST');
+        const pedido = JSON.parse(opciones.body); pedidos.push(pedido);
+        if (responder) return responder(pedido);
+        const productos = pedido.productos.map(p => { const c = catalogo.find(x=>x.id_producto===p.id_producto); c.stock -= p.cantidad; return {...p,nombre:c.nombre,precio_unitario:c.precio,subtotal:c.precio*p.cantidad}; });
+        return {status:201,json:async()=>({status:'ok',id_pedido:42,total:productos.reduce((a,p)=>a+p.subtotal,0),productos})};
+      };
       if (guardado !== undefined) w.localStorage.setItem(CLAVE, guardado);
     },
   });
   const doc = dom.window.document;
   const api = {
-    dom, doc, win: dom.window,
+    dom, doc, win: dom.window, pedidos,
     añadir: id => doc.querySelector(`[data-producto][data-id="${id}"]`).click(),
     abrirPanel: () => doc.getElementById('carritoBoton').click(),
     items: () => [...doc.querySelectorAll('#carritoLista > li')],
@@ -282,52 +293,56 @@ describe('Panel del carrito', () => {
   });
 });
 
-describe('Pago simulado y confirmación', () => {
-  test('flujo completo: añadir → carrito → "Ir a pagar mi pedido" → resumen', () => {
-    const c = abrir();
-    c.añadir('sushi'); c.añadir('sushi');
-    c.añadir('fresita');
-    c.abrirPanel();
+const clientePrueba = {nombre:'Cliente Prueba',email:'prueba@example.com',telefono:'+56912345678',direccion:'Calle 123',comuna:'Lampa'};
+function completar(c) {
+  const form = c.doc.getElementById('formPedido');
+  for (const [k,v] of Object.entries(clientePrueba)) form.elements.namedItem(k).value = v;
+  form.elements.namedItem('acepta_terminos').checked = true;
+  return form;
+}
+const esperar = () => new Promise(r=>setTimeout(r,0));
+describe('Registro de pedidos y confirmación', () => {
+  test('abre formulario y muestra resumen correcto', () => {
+    const c = abrir(); c.añadir('sushi'); c.añadir('sushi'); c.añadir('fresita'); c.abrirPanel();
     const pagar = c.doc.getElementById('irAPagar');
-    assert.match(pagar.textContent, /Ir a pagar mi pedido/);
-    pagar.click();
-
+    assert.match(pagar.textContent,/Finalizar mi pedido/); pagar.click();
     const conf = c.doc.getElementById('confirmacion');
-    assert.equal(conf.hidden, false);
-    assert.equal(c.doc.getElementById('carrito').hidden, true);
-    const texto = conf.textContent;
-    assert.match(texto, /Snacks Sushi Kawaii/);
-    assert.match(texto, /Collar Fresita/);
-    assert.match(texto, /2/);
-    assert.match(texto, /\$27\.980/);
-    assert.match(texto, /demostraci/i);
-    assert.match(texto, /no se cobr/i);
+    assert.equal(conf.hidden,false); assert.equal(c.doc.getElementById('carrito').hidden,true);
+    assert.match(conf.textContent,/Snacks Sushi Kawaii/); assert.match(conf.textContent,/Collar Fresita/);
+    assert.equal(c.doc.getElementById('confirmacionTotal').textContent,'$27.980');
+    assert.equal(c.doc.getElementById('formPedido').hidden,false);
+    assert.equal(c.doc.getElementById('volverTienda').hidden,true);
+    assert.equal(c.pedidos.length,0);
   });
-
-  test('no pide ni guarda datos de tarjeta: no hay campos en el carrito ni en la confirmación', () => {
-    const c = abrir();
-    for (const id of ['carrito', 'confirmacion']) {
-      assert.equal(c.doc.getElementById(id).querySelectorAll('input, select, textarea, form').length, 0, id);
-    }
+  test('solo solicita datos del cliente, no datos de tarjeta', () => {
+    const c=abrir(); const form=c.doc.getElementById('formPedido');
+    assert.deepEqual([...form.querySelectorAll('input')].map(x=>x.name).sort(), [...Object.keys(clientePrueba),'acepta_terminos'].sort());
+    assert.equal(c.doc.getElementById('carrito').querySelectorAll('input,select,textarea,form').length,0);
   });
-
-  test('en localStorage solo se guardan ids y cantidades', () => {
-    const c = abrir();
-    c.añadir('sushi');
-    c.doc.getElementById('irAPagar').click();
-    assert.deepEqual(Object.keys(c.win.localStorage).sort(), [CLAVE]);
-    assert.deepEqual(JSON.parse(c.guardado()), { sushi: 1 });
+  test('localStorage solo guarda ids y cantidades, incluso con formulario lleno', () => {
+    const c=abrir(); c.añadir('sushi'); c.doc.getElementById('irAPagar').click(); completar(c);
+    assert.deepEqual(Object.keys(c.win.localStorage).sort(),[CLAVE]); assert.deepEqual(JSON.parse(c.guardado()),{sushi:1});
   });
-
-  test('"Volver a la tienda" cierra la confirmación y vacía el carrito', () => {
-    const c = abrir();
-    c.añadir('sushi');
-    c.doc.getElementById('irAPagar').click();
-    c.doc.getElementById('volverTienda').click();
-    assert.equal(c.doc.getElementById('confirmacion').hidden, true);
-    assert.equal(c.items().length, 0);
-    assert.equal(c.insignia().hidden, true);
-    assert.deepEqual(JSON.parse(c.guardado() ?? '{}'), {});
+  test('envía datos correctos, confirma y vacía carrito tras HTTP 201', async () => {
+    const c=abrir(); await esperar(); c.añadir('sushi'); c.doc.getElementById('irAPagar').click();
+    completar(c).requestSubmit(); await esperar();
+    assert.deepEqual(c.pedidos,[{cliente:{...clientePrueba,acepta_terminos:true},productos:[{id_producto:1,cantidad:1}]}]);
+    assert.match(c.doc.getElementById('confirmacionAviso').textContent,/42/);
+    assert.equal(c.doc.getElementById('confirmacionTotal').textContent,'$7.990');
+    assert.equal(c.items().length,0); assert.equal(c.insignia().hidden,true); assert.equal(c.guardado(),null);
+    assert.equal(c.doc.querySelector('[data-id="sushi"]').dataset.stock,'98');
+    c.doc.getElementById('volverTienda').click(); assert.equal(c.doc.getElementById('confirmacion').hidden,true);
+  });
+  test('HTTP 409 muestra error y conserva carrito', async () => {
+    const c=abrir(undefined,()=>({status:409,json:async()=>({status:'error',message:'Stock insuficiente'})}));
+    await esperar(); c.añadir('sushi'); c.doc.getElementById('irAPagar').click(); completar(c).requestSubmit(); await esperar();
+    assert.equal(c.pedidos.length,1); assert.equal(c.items().length,1); assert.deepEqual(JSON.parse(c.guardado()),{sushi:1});
+    assert.equal(c.doc.getElementById('pedidoError').hidden,false); assert.match(c.doc.getElementById('pedidoError').textContent,/Stock insuficiente/);
+    assert.equal(c.doc.getElementById('confirmarPedido').disabled,false);
+  });
+  test('volver al carrito sin confirmar conserva productos', () => {
+    const c=abrir(); c.añadir('sushi'); c.doc.getElementById('irAPagar').click(); c.doc.getElementById('volverCarrito').click();
+    assert.equal(c.doc.getElementById('confirmacion').hidden,true); assert.equal(c.doc.getElementById('carrito').hidden,false); assert.equal(c.items().length,1); assert.equal(c.pedidos.length,0);
   });
 });
 
