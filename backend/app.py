@@ -8,7 +8,10 @@ from datetime import timedelta
 from functools import wraps
 from flask import Flask, jsonify, request, send_from_directory, session
 from psycopg.rows import dict_row
-from database import get_connection
+if __package__:
+    from .database import get_connection
+else:
+    from database import get_connection
 from werkzeug.security import check_password_hash
 
 # Directorio principal del proyecto
@@ -17,11 +20,13 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(Path(__file__).resolve().parent / ".env")
 
 app = Flask(__name__)
+if os.getenv("VERCEL") and not os.getenv("SECRET_KEY"):
+    raise RuntimeError("SECRET_KEY no configurada")
 app.config.update(
     SECRET_KEY=os.getenv("SECRET_KEY"),
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Strict",
-    SESSION_COOKIE_SECURE=os.getenv("COOKIE_SECURE", "false").lower() == "true",
+    SESSION_COOKIE_SECURE=os.getenv("COOKIE_SECURE", "true" if os.getenv("VERCEL") else "false").lower() == "true",
     PERMANENT_SESSION_LIFETIME=timedelta(hours=2),
 )
 
@@ -667,4 +672,4 @@ def admin_alertas():
 
 # Ejecutar el servidor local
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5000, debug=True)
+    app.run(host="127.0.0.1", port=5000, debug=False)
