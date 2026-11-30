@@ -1,225 +1,299 @@
-Se instala Claude code a través de powershell
+# Michi Boutique Kawaii
 
-se escriben los comandos mkdir gatitos-landing
-luego cd gatitos-landing
+## Descripción del proyecto
 
-aseguro estar dentro de la carpeta, se selecciona yes I trust this folder
+Michi Boutique Kawaii es una aplicación web de comercio electrónico orientada a la venta de productos para gatos, con una identidad visual inspirada en el estilo kawaii y Harajuku.
 
-Se cambia el auto mode on con shift+tab para cambiar de modo auto a manual
-Se elije con /model a Sonnet como modelo más liviano
+El proyecto comenzó como una landing page y evolucionó hacia una aplicación web full stack, incorporando un backend, una base de datos relacional, una API REST, un sistema de compras y un panel de administración.
 
-dentro de Claude Code se escribe el prompt: 
+La aplicación cuenta con un diseño responsivo, adaptable a computadores, tablets y dispositivos móviles.
 
-Quiero hacer una landing page para una tienda online de productos para gatos.
- Soy principiante y nunca he usado Claude Code, 
-así que explícame cada paso de forma simple. 
-Antes de escribir código, propón la estructura de la página (secciones) 
-y un sistema de diseño (colores, tipografías, botones) 
-y espera mi aprobación.
+## Aplicación en producción
 
+- Tienda online: https://michi-boutique-kawaii-pi.vercel.app/
+- Panel de administración: https://michi-boutique-kawaii-pi.vercel.app/admin
+- Repositorio original: https://github.com/alejandradev00/michi-boutique-kawaii
+- Rama de desarrollo: `desarrollo-backend`
 
-Se aprueba la estructura propuesta con el siguiente ajuste: 
+## Tecnologías utilizadas
 
-1. Me gusta la estructura sigamos con esa. 
-2.Los colores por favor trata que sean pasteles con estilo kawaii
-  harajuku. 
-3. El nombre de la tienda se llamará Michi Boutique Kawaii, usa ejemplos de esa temática. 
-4. Sí, quiero
-  que sea en español y responsiva para todos los dispositivos. 
-Guarda el sistema de diseño (colores, tipografías,
-botones) en un archivo DESIGN.md y úsalo como guía para toda la página.
+| Tecnología | Implementación |
+|---|---|
+| HTML5 | Estructura del frontend |
+| CSS3 | Diseño visual y responsivo |
+| JavaScript | Interactividad y consumo de la API REST |
+| Python | Lógica del backend |
+| Flask | Framework de desarrollo web |
+| PostgreSQL | Base de datos relacional |
+| Psycopg | Conexión entre Python y PostgreSQL |
+| Neon | Alojamiento de la base de datos |
+| Vercel | Despliegue de la aplicación |
+| Git y GitHub | Control de versiones |
+| Node.js | Ejecución de pruebas automatizadas |
+| jsdom | Pruebas del DOM |
+| Playwright | Pruebas en navegador |
+| Visual Studio Code | Entorno de desarrollo |
+| Claude Code y ChatGPT | Asistencia durante el desarrollo |
 
-Página creada, Michi Boutique Kawaii
+## Funcionalidades implementadas
 
-QA revisión manual: 
-Se abre la página desde el index, se realizan ajustes con Claude Code, se verifica que sea responsiva con 
-todos los dispositivos moviles a través de f12.
+### Módulo de clientes
 
-Test automáticos con el siguiente prompt: 
-Revisa la página como un QA: busca enlaces rotos, textos faltantes, problemas de accesibilidad y de responsive. 
-Si puedes, crea tests simples que verifiquen que las secciones principales existen y que los botones funcionan, 
-ejecútalos y corrige lo que falle hasta que pasen. Explícame qué encontraste.
+- Visualización de un catálogo de 30 productos.
+- Filtrado de productos por categoría.
+- Visualización del detalle de productos.
+- Consulta de precios y disponibilidad.
+- Incorporación de productos al carrito de compras.
+- Modificación de cantidades.
+- Cálculo del total de la compra.
+- Formulario de registro de pedidos.
+- Validación de disponibilidad de stock.
+- Diseño adaptable a dispositivos móviles.
 
-Claude pide permiso para ejecutar un comando, se instala Node.js como herramientas para correr tests, nuevo prompt:
-Ya instalé Node, ahora sí lo tienes disponible. 
-Continúa con la revisión QA: crea tests que verifiquen que las secciones principales existen 
-y que los botones funcionan, ejecútalos y corrige lo que falle hasta que pasen. 
-Explícame qué encontraste.
+### Módulo de administración
 
-Claude responde con: 
+- Autenticación mediante usuario y contraseña.
+- Gestión de sesiones.
+- Panel de indicadores administrativos.
+- Listado y edición de productos.
+- Actualización de precios y categorías.
+- Administración de inventario.
+- Configuración de stock mínimo.
+- Activación y desactivación de productos.
+- Gestión de pedidos.
+- Actualización del estado de los pedidos.
+- Visualización de alertas de stock bajo.
+- Cierre de sesión.
 
-Los 29 tests pasan. Se ejecutan con npm test desde gatitos-landing.
+### Categorías de productos
 
-Qué verifican
-- Secciones: que existan la barra superior, #inicio, #categorias, #productos, #beneficios, #opiniones, 
-#oferta y el pie #contacto. También que haya un solo h1, 4 categorías, 6 productos 
-(cada uno con nombre, precio y botón), 4 beneficios y 3 opiniones.
-- Enlaces: que todos los #ancla apunten a un id que existe.
-- Menú hamburguesa: que abra y cierre, que se cierre al elegir un enlace, 
-y que aria-expanded y el icono ☰/✕ cambien bien.
-- Botones "Añadir": que muestren "¡Añadido!" y vuelvan a "Añadir".
-- Formulario: que muestre el mensaje de gracias, limpie el campo y no recargue la página. 
-También que valide el formato del correo.
-- Calidad básica: idioma es, title y description, ids únicos, textos alternativos, 
-y que las variables de color usadas en el HTML existan en styles.css.
+- Comida.
+- Juguetes.
+- Camas y rascadores.
+- Accesorios.
 
-Qué encontré y corregí
-1. Bug en "Añadir": si se pulsaba dos veces rápido, el botón se quedaba para siempre en "¡Añadido! 💖". 
-La segunda pulsación guardaba ese texto como si fuera el original. 
-Ahora el texto original se guarda una sola vez y el temporizador se reinicia en cada clic.
-2. Enlaces del pie sin destino: Instagram, TikTok, Facebook, Términos, Privacidad y 
-Envíos tenían href="#" y al pulsarlos la página saltaba arriba. Los marqué con data-pendiente y bloqueé ese salto.
+## Arquitectura del sistema
 
-Pendiente tuyo: esos 6 enlaces siguen sin destino real. 
-No inventé URLs; cuando las tengas, cambia el href y quita data-pendiente. 
-El test actual aceptaría un # sin marcar solo si lo marcas, así que no te avisará cuando los enlaces estén listos.
+La aplicación utiliza una arquitectura cliente-servidor organizada en tres capas:
 
-Limitaciones
-- Los tests corren en jsdom, que no dibuja la página. No comprueban el aspecto, 
-el diseño responsivo ni que el menú móvil se vea bien en pantalla; para eso habría que probar en un navegador real.
-- jsdom 25 en adelante no funciona con tu Node 20.10, así que fijé la versión 24 en package.json.
-- Con el comando de PowerShell que usé para marcar los enlaces, 
-index.html pudo quedar guardado con BOM (una marca invisible al inicio del archivo). 
-No debería afectar al navegador, pero tampoco lo comprobé.
+1. **Capa de presentación:** interfaz desarrollada con HTML, CSS y JavaScript.
+2. **Capa de lógica de negocio:** backend desarrollado con Python y Flask, responsable de procesar solicitudes, validar datos y administrar las operaciones.
+3. **Capa de persistencia:** base de datos PostgreSQL alojada en Neon.
 
-Claude hizo el loop completo, probó, encontró fallas, corrigió y volvió a probar.
--29 Test pasan, verificó secciones, menú, botones "añadir", formulario y calidad básica
--Bugs corregidos: si se hacía click dos veces rápido en añadir el botón se quedaba pegado en "añadido"
--6 enlaces sin destino real (instagram, tiktok, facebook, terminos, privacidad y envios, claude no inventó URLs
-los dejó marcados como pendientes
+El frontend se comunica con el backend mediante una API REST. El backend realiza las consultas y operaciones necesarias sobre la base de datos mediante Psycopg.
 
-Se le pide que lo pruebe en un navegador real
-Claude crea un archivo de pruebas nuevo, navegador.test.js, lo que crea un archivo dentro de la carpeta del proyecto
+Flujo de comunicación:
 
-Segundo loop:
+Cliente web → API REST Flask → Psycopg → PostgreSQL (Neon).
 
-Probé la página en Chrome real (con Playwright) y pasan los 39 tests: los 29 de antes (jsdom) y 10 nuevos en tests/navegador.test.js. Se ejecutan con npm test. Las capturas quedaron en tests/capturas/.
+## Base de datos
 
-Qué comprobé
-- Escritorio (1280px): las 7 secciones se ven, no hay errores de JavaScript y no hay scroll horizontal. 
-La hamburguesa está oculta. El clic en "Productos" del menú te lleva a esa sección.
-- Botón "Añadir": con doble clic real cambia a "¡Añadido!" y vuelve a "Añadir". 
-Con esto confirmé la corrección del bug de antes.
-- Formulario: un correo inválido queda bloqueado por el navegador y no muestra mensaje. 
-Uno válido muestra el agradecimiento y vacía el campo.
-- Enlaces del pie pendientes: al pulsarlos, la página ya no salta arriba.
-- Celular (375px): no hay scroll horizontal y el diseño queda en una columna. 
-El menú empieza cerrado, la hamburguesa lo abre (la captura lo muestra con el icono ✕)
- y se cierra al elegir un enlace, desplazándose a la sección correcta.
+La base de datos relacional está compuesta por las siguientes entidades principales:
 
-Qué encontré y corregí
-- Los botones "Añadir" medían 37,8px de alto, por debajo de los ~44px recomendados para tocar con el dedo. 
-Subí el relleno vertical en styles.css (.btn-chico, de .4rem a .6rem) y ahora pasan.
+| Entidad | Descripción |
+|---|---|
+| categoria | Clasificación de los productos |
+| producto | Información comercial e inventario |
+| cliente | Datos de los compradores |
+| pedido | Registro general de las compras |
+| detalle_pedido | Productos y cantidades de cada pedido |
+| administrador | Información de acceso administrativo |
 
-Limitaciones
-- Probé solo en Chrome. Edge también está instalado, pero no lo probé; Safari y Firefox tampoco.
-- No hice una revisión visual detallada de escritorio. Solo vi las capturas de celular, 
-y el diseño me pareció correcto.
-- Las fuentes de Google se cargan desde internet. Si no hay conexión, 
-la página usará otra tipografía y se verá distinta.
-- Los 6 enlaces del pie siguen sin destino real; esa parte es tuya, como te dije antes.
+Adicionalmente, se utiliza la vista `v_alerta_stock` para consultar productos con niveles bajos de inventario.
 
-Se prueba la página en index en chrome.
+El registro de pedidos utiliza transacciones atómicas para mantener la integridad de los datos. Si ocurre un error durante una operación, los cambios asociados a la transacción se revierten.
 
-Se crea repositorio en github, url: https://github.com/alejandradev00/michi-boutique-kawaii.git
+## API REST
 
-Se sube el código a github con claude con el siguiente prompt: 
-Crea un archivo .gitignore para no subir node_modules ni tests/capturas. 
-Inicializa git en esta carpeta, haz el primer commit y 
-conéctalo con mi repositorio https://github.com/alejandradev00/michi-boutique-kawaii.git. 
-Luego sube el código a la rama main. Explícame cada paso de forma simple.
+Principales endpoints públicos:
 
-Luego se importa a vercel, se prueba en el celular y está ok!
-Se ve en una sola columna sin desbordarse hacia el lado
-los menú dirigen a las secciones
-los botones añadir funcionan
-el formulario muestra el mensaje de gracias
+| Método | Endpoint | Funcionalidad |
+|---|---|---|
+| GET | `/api/health` | Verificación del estado del backend |
+| GET | `/api/db-health` | Verificación de la conexión a PostgreSQL |
+| GET | `/api/categorias` | Consulta de categorías |
+| GET | `/api/productos` | Consulta del catálogo |
+| GET | `/api/productos/{id}` | Consulta del detalle de un producto |
+| POST | `/api/pedidos` | Registro de un pedido |
 
-Resultados:
-Link público de la página en vercel
-DESIGN.md con el sistema de diseño (está en el repositorio)
-39 Test corriendo con npm test
-Dos loops de QA: el bug de botón añadido y el tamaño tácticl de los botones
-Repositorio en github, todo hecho con claude desde la terminal
+La aplicación también dispone de endpoints administrativos protegidos mediante autenticación para gestionar productos, pedidos e inventario.
 
-Se encontró un bug en el celular, los botones no llevan a la categoría, solo al apartado de sushi
-se le dice a claude con el siguiente promtp: 
-Encontré un bug en celular (pantalla de 375px). Al tocar cualquier categoría 
-(Accesorios, Camas y rascadores, etc.), la página siempre me lleva a "Snacks Sushi Kawaii", 
-sin importar cuál toqué. En escritorio funciona bien. Quiero que hagas esto en orden:
-1. Reproduce el bug en Chrome real con Playwright a 375px y 
-dime qué causa exactamente (revisa si hay etiquetas div sin cerrar o mal anidadas, 
-si los enlaces o ids de las categorías están repetidos o mal asignados, y si algo se superpone y captura el toque).
-2. Antes de arreglarlo, escribe un test que falle por este bug: 
-que al tocar cada categoría en celular, la página muestre la sección o los productos de ESA categoría.
-3. Corrige el bug.
-4. Ejecuta todos los tests y confirma que pasan.
-5. Explícame qué estaba mal en palabras simples.
+## Estructura del proyecto
 
-Qué estaba mal, en palabras simples
+```text
+michi-boutique-kawaii/
+├── backend/
+│   ├── app.py
+│   └── database.py
+├── database/
+│   └── seed.sql
+├── tests/
+├── index.html
+├── admin.html
+├── styles.css
+├── app.py
+├── requirements.txt
+├── package.json
+├── package-lock.json
+├── vercel.json
+├── .gitignore
+├── DESIGN.md
+├── BITACORA_FRONTEND.md
+└── README.md
+```
 
-La causa: los cuatro botones de categoría (Comida, Juguetes, Camas y rascadores, Accesorios) 
-tenían la misma dirección, #productos. Esa dirección lleva al inicio de toda la lista de productos, 
-no a una categoría. En el celular la lista es de una sola columna, 
-así que lo primero que se ve ahí es "Snacks Sushi Kawaii". 
-Tocar "Comida" parecía funcionar, pero solo porque Snacks es el primer producto de la lista. 
-Tampoco había forma de saber a qué categoría pertenecía cada producto.
+## Instalación y ejecución local
 
-Lo que descarté en la revisión:
-- No hay <div> sin cerrar: hay 49 abiertos y 49 cerrados.
-- No hay ids repetidos.
-- Nada tapa el toque: en cada caso el toque caía sobre el enlace correcto. 
-La navegación sí ocurría, pero al destino equivocado.
-- La barra fija de arriba, de 67px, tapaba el borde superior del destino de los enlaces. 
-Es un problema menor, pero lo corregí también.
+### Requisitos
 
-Qué cambié:
-- Cada producto ahora lleva su categoría (data-categoria).
-- El primer producto de cada categoría tiene un id propio: cat-comida, cat-juguetes, cat-camas y cat-accesorios.
-- Cada botón de categoría apunta ahora a su id.
-- scroll-margin-top en styles.css evita que la barra fija tape el producto al que se llega.
+- Python 3.
+- Node.js y npm.
+- Git.
+- Acceso a una base de datos PostgreSQL.
 
-El test nuevo está en tests/navegador.test.js. Usa Chrome real a 375px con toque táctil. 
-Toca cada categoría y comprueba que el primer producto visible bajo la barra sea de esa categoría. 
-Antes del arreglo fallaba en Juguetes, Camas y Accesorios, y ahora pasa en las cuatro.
+### 1. Clonar el repositorio
 
-Una limitación: al tocar una categoría la página va a su primer producto, 
-no filtra la lista. Por ejemplo, tocar "Juguetes" te lleva a Pelotitas Mochi y 
-la Caña Estrellita Mágica queda más abajo en la lista. 
-Si prefieres que se muestren solo los productos de esa categoría, 
-hay que agregar filtrado con JavaScript, y puedo hacerlo.
+```bash
+git clone https://github.com/alejandradev00/michi-boutique-kawaii.git
+cd michi-boutique-kawaii
+git checkout desarrollo-backend
+```
 
-No hice commit; los cambios están sin confirmar.
+### 2. Crear un entorno virtual
 
-Prompt: Haz commit con un mensaje que describa la corrección y sube los cambios a GitHub.
+```powershell
+python -m venv .venv
+```
 
-Hice el commit 7bcd50e ("Corrige categorías en celular: cada una lleva a sus productos") 
-y lo subí a main en https://github.com/alejandradev00/michi-boutique-kawaii. 
-Incluye index.html, styles.css y tests/navegador.test.js.
+Activar el entorno virtual en Windows:
 
-Se encontró la falla con revisión manual, Claude escribió un test que la reproduce, la corrigió
-y el test queda protegiendo contra que vuelva a pasar, quedó arreglado
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
 
-Se ejecuta el npm test y se revisa cuantos test pasan como prompt
-Pasan los 43 tests y no falla ninguno.
+### 3. Instalar las dependencias
 
-El que cubre el bug es el grupo "al tocar cada categoría se llega a ESA categoría", 
-en tests/navegador.test.js, dentro de Celular (375px). Tiene 4 pruebas, una por categoría:
-- "Comida" muestra primero un producto de Comida
-- "Juguetes" muestra primero un producto de Juguetes
-- "Camas y rascadores" muestra primero un producto de Camas y rascadores
-- "Accesorios" muestra primero un producto de Accesorios
+```powershell
+pip install -r requirements.txt
+npm install
+```
 
-Cada una abre Chrome real a 375px con toque táctil, 
-toca la categoría y comprueba que el primer producto visible bajo la barra sea de esa categoría.
+### 4. Configurar las variables de entorno
 
+Crear un archivo `backend/.env` con las siguientes variables:
 
+```env
+DATABASE_URL=postgresql://usuario:contraseña@servidor/base_de_datos?sslmode=require
+SECRET_KEY=clave_secreta
+COOKIE_SECURE=false
+```
 
+Los valores deben reemplazarse por las credenciales correspondientes al entorno de desarrollo.
 
+Los archivos que contienen credenciales no deben publicarse en GitHub.
 
+Para utilizar una base de datos nueva, se debe inicializar previamente su estructura y cargar los datos correspondientes mediante los scripts SQL del proyecto.
 
+### 5. Ejecutar el backend
 
+```powershell
+python backend/app.py
+```
 
+Acceder a la aplicación local:
 
+- Tienda: http://127.0.0.1:5000/
+- Administración: http://127.0.0.1:5000/admin
 
+## Pruebas y control de calidad
 
+Durante el desarrollo se realizaron pruebas manuales y automatizadas para verificar el comportamiento de la aplicación.
+
+Las pruebas del frontend pueden ejecutarse mediante:
+
+```powershell
+npm test
+```
+
+Durante la etapa inicial del frontend se registraron 43 pruebas automatizadas exitosas, utilizando jsdom y Playwright.
+
+Posteriormente, durante el desarrollo del backend y el despliegue, se realizaron comprobaciones de:
+
+- Conexión con la base de datos.
+- Disponibilidad de la API REST.
+- Validación de pedidos.
+- Control de cantidades y disponibilidad de stock.
+- Cálculo de totales desde la base de datos.
+- Integridad de las transacciones.
+- Reversión de operaciones ante errores.
+- Carga del catálogo de 30 productos.
+- Filtrado por categorías.
+- Funcionamiento del carrito de compras.
+- Autenticación administrativa.
+- Gestión de productos y pedidos.
+- Funcionamiento de la aplicación en producción.
+
+La documentación histórica de las pruebas iniciales, los prompts utilizados y las correcciones del frontend se encuentra en `BITACORA_FRONTEND.md`.
+
+## Despliegue en producción
+
+La aplicación se encuentra desplegada en Vercel y utiliza Neon como proveedor de PostgreSQL.
+
+Las variables de entorno configuradas en producción son:
+
+| Variable | Descripción |
+|---|---|
+| DATABASE_URL | Cadena de conexión a PostgreSQL |
+| SECRET_KEY | Clave utilizada para la seguridad de las sesiones |
+| COOKIE_SECURE | Configuración de cookies seguras mediante HTTPS |
+
+En producción, `COOKIE_SECURE` se configura con el valor `true`.
+
+Para desplegar desde el entorno local mediante Vercel CLI:
+
+```powershell
+npm install -g vercel
+vercel login
+vercel link
+vercel --prod
+```
+
+## Seguridad e integridad de datos
+
+El proyecto incorpora mecanismos básicos de seguridad e integridad:
+
+- Autenticación administrativa.
+- Protección de endpoints administrativos.
+- Gestión de sesiones.
+- Variables de entorno para almacenar credenciales.
+- Validación de datos en el backend.
+- Consultas parametrizadas a PostgreSQL.
+- Verificación de disponibilidad de productos.
+- Transacciones atómicas.
+- Bloqueo de registros durante operaciones de inventario.
+- Comunicación mediante HTTPS en producción.
+- Exclusión de archivos sensibles mediante `.gitignore`.
+
+## Alcance y mejoras futuras
+
+El proyecto corresponde a una aplicación académica de comercio electrónico.
+
+Como posibles mejoras futuras se consideran:
+
+- Integración de una pasarela de pagos.
+- Registro e inicio de sesión de clientes.
+- Historial de compras.
+- Notificaciones automáticas.
+- Incorporación de imágenes reales de productos.
+- Reportes de ventas.
+- Recuperación de contraseñas.
+- Ampliación de las pruebas automatizadas.
+- Configuración de enlaces comerciales y redes sociales.
+
+## Conclusión
+
+Michi Boutique Kawaii integra el desarrollo frontend y backend de una aplicación de comercio electrónico, incorporando persistencia de datos, servicios REST, gestión administrativa y despliegue en la nube.
+
+El proyecto permite aplicar conocimientos de programación web, bases de datos relacionales, arquitectura cliente-servidor, control de versiones, pruebas de software y herramientas de despliegue.
+
+**Proyecto académico — Analista Programador.**
