@@ -316,3 +316,12 @@ body.modal-abierto { overflow: hidden; }
 .pedido-terminos input { flex: none; width: 20px; height: 20px; accent-color: var(--texto); }
 .pedido-error { color: #8b1744; background: var(--rosa-suave); border: 2px solid currentColor; border-radius: 12px; padding: .7rem; margin: 0; }
 .pedido-form button:disabled { opacity: .55; cursor: wait; transform: none; }
+
+/* Catálogo dinámico y detalle */
+.catalogo-filtros { display:flex; flex-wrap:wrap; justify-content:center; gap:.8rem; margin-bottom:1rem; }
+.catalogo-filtros [aria-pressed="true"] { background:var(--menta); }
+#catalogoEstado { text-align:center; }
+.ver-detalle { align-self:flex-start; background:var(--lavanda); margin-top:.5rem; }
+.detalle-producto { width:min(92%,480px); max-height:85vh; overflow:auto; border:var(--borde); border-radius:var(--radio); color:var(--texto); background:var(--fondo); padding:1.5rem; }
+.detalle-producto::backdrop { background:rgba(74,47,94,.55); }
+.detalle-producto h2 { margin-top:1rem; }

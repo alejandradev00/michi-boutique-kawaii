@@ -70,6 +70,8 @@
       <div class="contenedor">
         <h2>Favoritos de los michis 💖</h2>
         <p class="subtitulo">Los productos más queridos de nuestra boutique.</p>
+        <div class="catalogo-filtros" id="catalogoFiltros" aria-label="Filtrar productos"></div>
+        <p id="catalogoEstado" role="status"></p>
         <div class="rejilla productos">
 
           <article class="producto" data-categoria="comida" id="cat-comida">
@@ -271,6 +273,12 @@
     </div>
   </div>
 
+  <dialog id="detalleProducto" class="detalle-producto" aria-labelledby="detalleNombre">
+    <button type="button" id="detalleCerrar" class="btn-chico">Cerrar</button>
+    <h2 id="detalleNombre"></h2><p id="detalleDescripcion"></p>
+    <p id="detalleStock"></p><p id="detallePrecio" class="precio"></p>
+    <button type="button" id="detalleAgregar" class="btn">Añadir al carrito</button>
+  </dialog>
   <script>
     // Menú hamburguesa (celular)
     const menuBoton = document.getElementById('menuBoton');
@@ -583,6 +591,48 @@
 
     cargarCarrito();
     pintarCarrito();
+    let primeraCargaCatalogo = true;
+    let filtroCategoria = "";
+    const catalogoDatos = new Map();
+    const detalle = el("detalleProducto");
+    let detalleId = null;
+    const categoriasVisuales = {"Comida":["comida","🍣","rosa-suave"],"Juguetes":["juguetes","🧶","menta"],"Camas y rascadores":["camas","🛏️","celeste"],"Accesorios":["accesorios","🎀","amarillo"]};
+    function filtrarCatalogo(valor) {
+      filtroCategoria = valor;
+      document.querySelectorAll(".producto").forEach(t => { t.hidden = t.dataset.inactivo === "true" || (!!valor && t.dataset.categoria !== valor); });
+      el("catalogoFiltros").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.filtro === valor)));
+    }
+    function prepararFiltros() {
+      const filtros = el("catalogoFiltros");
+      for (const [nombre, valor] of [["Todos", ""], ...Object.entries(categoriasVisuales).map(([n,v]) => [n,v[0]])]) {
+        const b = crear("button", "btn-chico", nombre); b.type="button"; b.dataset.filtro=valor; b.addEventListener("click", () => filtrarCatalogo(valor)); filtros.append(b);
+      }
+      filtrarCatalogo("");
+      document.querySelectorAll(".categoria").forEach(a => a.addEventListener("click", e => { e.preventDefault(); filtrarCatalogo(a.getAttribute("href").replace("#cat-", "")); el("productos").scrollIntoView(); }));
+    }
+    function nuevaTarjeta(p) {
+      const visual = categoriasVisuales[p.categoria] || ["otros","🐾","lavanda"];
+      const t = crear("article","producto"); t.dataset.categoria=visual[0];
+      const img=crear("div","producto-img",visual[1]); img.style.background="var(--"+visual[2]+")";
+      const cuerpo=crear("div","producto-cuerpo"); const pie=crear("div","producto-pie");
+      const b=crear("button","btn-chico","Añadir"); b.dataset.id="db-"+p.id_producto; b.dataset.dbId=String(p.id_producto); b.dataset.producto=p.nombre; b.dataset.emoji=visual[1];
+      pie.append(crear("span","precio"),b); cuerpo.append(crear("h3"),crear("p"),pie); t.append(img,cuerpo); document.querySelector(".rejilla.productos").append(t);
+      return b;
+    }
+    function prepararDetalle(b) {
+      const t=b.closest(".producto"); if(t.querySelector(".ver-detalle")) return;
+      const v=crear("button","btn-chico ver-detalle","Ver detalle"); v.type="button"; t.querySelector(".producto-cuerpo").append(v);
+      v.addEventListener("click", () => {
+        detalleId=b.dataset.id; const p=catalogoDatos.get(Number(b.dataset.dbId));
+        el("detalleNombre").textContent=b.dataset.producto; el("detalleDescripcion").textContent=t.querySelector(".producto-cuerpo p").textContent;
+        el("detallePrecio").textContent=dinero(Number(b.dataset.precio)*100); el("detalleStock").textContent=p ? "Stock disponible: "+p.stock : "Stock por confirmar";
+        el("detalleAgregar").disabled=limiteProducto(detalleId) <= (carrito.get(detalleId)||0); detalle.showModal();
+      });
+    }
+    el("detalleCerrar").addEventListener("click", () => detalle.close());
+    el("detalleAgregar").addEventListener("click", () => { agregar(detalleId); detalle.close(); });
+    prepararFiltros();
+    document.querySelectorAll("[data-producto]").forEach(prepararDetalle);
     // Sincronizar el catalogo con PostgreSQL
     async function cargarCatalogo() {
         try {
@@ -602,19 +652,25 @@
                 resultado.productos.map(p => [p.id_producto, p])
             );
 
+            catalogoDatos.clear(); productos.forEach((v,k) => catalogoDatos.set(k,v));
+            const existentes = new Set([...document.querySelectorAll('[data-db-id]')].map(b => Number(b.dataset.dbId)));
+            productos.forEach(p => { if (!existentes.has(p.id_producto)) { const b=nuevaTarjeta(p); prepararDetalle(b); } });
             document.querySelectorAll('[data-db-id]').forEach(boton => {
                 const id = Number(boton.dataset.dbId);
                 const producto = productos.get(id);
                 const tarjeta = boton.closest('.producto');
 
                 if (!producto) {
+                    tarjeta.dataset.inactivo = "true";
                     tarjeta.hidden = true;
                     carrito.delete(boton.dataset.id);
                     botonesProducto.delete(boton.dataset.id);
                     return;
                 }
 
+                tarjeta.dataset.inactivo = "false";
                 tarjeta.hidden = false;
+                tarjeta.dataset.categoria = (categoriasVisuales[producto.categoria] || ["otros"])[0];
                 botonesProducto.set(boton.dataset.id, boton);
                 boton.dataset.producto = producto.nombre;
                 boton.dataset.precio = String(producto.precio);
@@ -647,12 +703,20 @@
                 boton.textContent = producto.stock <= 0 ? 'Sin stock' : 'Añadir';
             });
 
+            if (primeraCargaCatalogo) {
+                primeraCargaCatalogo = false;
+                cargarCarrito();
+                for (const [id,q] of carrito) { const limite=limiteProducto(id); if (!limite) carrito.delete(id); else if(q>limite) carrito.set(id,limite); }
+            }
+            filtrarCatalogo(filtroCategoria);
+            el('catalogoEstado').textContent = productos.size + ' productos disponibles en el catálogo';
             guardarCarrito();
             pintarCarrito();
 
             console.log('Catalogo conectado con PostgreSQL');
 
         } catch (error) {
+            el('catalogoEstado').textContent = 'No se pudo actualizar el catálogo. Intenta recargar la página.';
             console.error('Error al cargar el catalogo:', error);
         }
     }
@@ -662,15 +726,13 @@
     }
 
     // Botones "Añadir": agregan al carrito y muestran un aviso breve
-    document.querySelectorAll('[data-producto]').forEach(boton => {
-      const original = boton.textContent;
-      let temporizador;
-      boton.addEventListener('click', () => {
-        agregar(boton.dataset.id);
-        boton.textContent = '¡Añadido! 💖';
-        clearTimeout(temporizador);
-        temporizador = setTimeout(() => { boton.textContent = boton.disabled ? 'Sin stock' : original; }, 1500);
-      });
+    document.querySelector('.rejilla.productos').addEventListener('click', e => {
+      const boton=e.target.closest('[data-producto]'); if(!boton || boton.disabled) return;
+      const antes=carrito.get(boton.dataset.id)||0; agregar(boton.dataset.id);
+      if ((carrito.get(boton.dataset.id)||0)>antes) {
+        boton.textContent='¡Añadido! 💖'; clearTimeout(boton._timer);
+        boton._timer=setTimeout(() => { boton.textContent=boton.disabled?'Sin stock':'Añadir'; },1500);
+      }
     });
 
     // Enlaces del pie aún sin destino: evitan saltar al inicio de la página
