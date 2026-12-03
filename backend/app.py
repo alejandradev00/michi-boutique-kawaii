@@ -6,7 +6,7 @@ import secrets
 from dotenv import load_dotenv
 from datetime import timedelta
 from functools import wraps
-from flask import Flask, jsonify, request, send_from_directory, session
+from flask import Flask, abort, jsonify, request, send_from_directory, session
 from psycopg.rows import dict_row
 if __package__:
     from .database import get_connection
@@ -41,6 +41,15 @@ def inicio():
 @app.route("/styles.css", methods=["GET"])
 def estilos():
     return send_from_directory(BASE_DIR, "styles.css")
+
+
+# Servir las fotos de los productos: solo archivos .jpg dentro de images/
+@app.route("/images/<nombre>", methods=["GET"])
+def imagen_producto(nombre):
+    if not nombre.endswith(".jpg"):
+        abort(404)
+    return send_from_directory(BASE_DIR / "images", nombre)
+
 
 # 1. Verificar el funcionamiento del backend
 @app.route("/api/health", methods=["GET"])

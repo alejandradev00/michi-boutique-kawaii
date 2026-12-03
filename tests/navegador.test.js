@@ -107,7 +107,10 @@ describe('Celular (375px)', () => {
     assert.ok(await enlace.isVisible(), 'menú no se abrió');
     await page.screenshot({ path: path.join(SHOTS, 'celular-menu.png') });
     await enlace.click();
-    await page.waitForTimeout(800);
+    await page.waitForFunction(() => {
+      const t = document.getElementById('beneficios').getBoundingClientRect().top;
+      return t < 250 && t > -50;
+    }, null, { timeout: 3000 });
     assert.ok(!(await enlace.isVisible()), 'menú no se cerró');
     const top = await page.evaluate(() => document.getElementById('beneficios').getBoundingClientRect().top);
     assert.ok(top < 250 && top > -50, `top=${top}`);
