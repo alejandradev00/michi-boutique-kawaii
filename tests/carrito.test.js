@@ -289,7 +289,7 @@ describe('Panel del carrito', () => {
     const c = abrir();
     c.doc.querySelector('[data-id="sushi"]').dataset.producto = '<img src=x onerror=alert(1)>';
     c.añadir('sushi');
-    assert.equal(c.item('sushi').querySelector('img'), null);
+    assert.equal(c.item('sushi').querySelector('img[src="x"], img[onerror]'), null);
   });
 });
 

@@ -2,7 +2,7 @@
   "framework": "flask",
   "functions": {
     "app.py": {
-      "includeFiles": "{index.html,admin.html,styles.css}"
+      "includeFiles": "{index.html,admin.html,styles.css,images/**}"
     }
   }
 }

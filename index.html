@@ -275,6 +275,7 @@
 
   <dialog id="detalleProducto" class="detalle-producto" aria-labelledby="detalleNombre">
     <button type="button" id="detalleCerrar" class="btn-chico">Cerrar</button>
+    <div id="detalleFoto" class="detalle-foto"></div>
     <h2 id="detalleNombre"></h2><p id="detalleDescripcion"></p>
     <p id="detalleStock"></p><p id="detallePrecio" class="precio"></p>
     <button type="button" id="detalleAgregar" class="btn">Añadir al carrito</button>
@@ -366,6 +367,30 @@
       if (texto !== undefined) n.textContent = texto;
       return n;
     };
+    // Foto del producto: imagen_url si la trae; si no, images/producto-ID.jpg.
+    // Si no carga, la caja vuelve a mostrar lo que tenía antes (el emoji).
+    function ponerFoto(caja, boton, alFallar) {
+      const src = boton.dataset.imagen || 'images/producto-' + boton.dataset.dbId + '.jpg';
+      if (caja.dataset.foto === src) return;
+      caja.dataset.foto = src;
+      caja.original = caja.original || [...caja.childNodes];
+      const img = crear('img', 'foto-producto');
+      img.alt = boton.dataset.producto;
+      img.setAttribute('loading', 'lazy');
+      img.onerror = () => {
+        if (img.parentNode !== caja) return;
+        caja.replaceChildren(...caja.original);
+        if (alFallar) alFallar();
+      };
+      img.setAttribute('src', src);
+      caja.replaceChildren(img);
+    }
+    function emojiCarrito(id, emoji) {
+      const caja = crear('span', 'item-emoji', emoji);
+      const ocultar = () => caja.setAttribute('aria-hidden', 'true');
+      ponerFoto(caja, botonesProducto.get(id), ocultar);
+      return caja;
+    }
     function botonAccion(accion, id, texto, etiqueta, desactivado) {
       const b = crear('button', 'item-boton item-' + accion, texto);
       b.type = 'button';
@@ -379,8 +404,7 @@
       const { nombre, centavos, emoji } = datos(id);
       const li = crear('li', 'carrito-item');
       li.dataset.id = id;
-      const emojiEl = crear('span', 'item-emoji', emoji);
-      emojiEl.setAttribute('aria-hidden', 'true');
+      const emojiEl = emojiCarrito(id, emoji);
       const info = crear('div', 'item-info');
       info.append(crear('strong', 'item-nombre', nombre), crear('span', 'item-precio', dinero(centavos) + ' c/u'));
       const cantidad = crear('div', 'item-cantidad-caja');
@@ -617,6 +641,7 @@
       const cuerpo=crear("div","producto-cuerpo"); const pie=crear("div","producto-pie");
       const b=crear("button","btn-chico","Añadir"); b.dataset.id="db-"+p.id_producto; b.dataset.dbId=String(p.id_producto); b.dataset.producto=p.nombre; b.dataset.emoji=visual[1];
       pie.append(crear("span","precio"),b); cuerpo.append(crear("h3"),crear("p"),pie); t.append(img,cuerpo); document.querySelector(".rejilla.productos").append(t);
+      ponerFoto(img,b);
       return b;
     }
     function prepararDetalle(b) {
@@ -624,6 +649,7 @@
       const v=crear("button","btn-chico ver-detalle","Ver detalle"); v.type="button"; t.querySelector(".producto-cuerpo").append(v);
       v.addEventListener("click", () => {
         detalleId=b.dataset.id; const p=catalogoDatos.get(Number(b.dataset.dbId));
+        const foto=el("detalleFoto"); foto.replaceChildren(b.dataset.emoji || "🐱"); foto.original=null; delete foto.dataset.foto; ponerFoto(foto,b);
         el("detalleNombre").textContent=b.dataset.producto; el("detalleDescripcion").textContent=t.querySelector(".producto-cuerpo p").textContent;
         el("detallePrecio").textContent=dinero(Number(b.dataset.precio)*100); el("detalleStock").textContent=p ? "Stock disponible: "+p.stock : "Stock por confirmar";
         el("detalleAgregar").disabled=limiteProducto(detalleId) <= (carrito.get(detalleId)||0); detalle.showModal();
@@ -633,6 +659,7 @@
     el("detalleAgregar").addEventListener("click", () => { agregar(detalleId); detalle.close(); });
     prepararFiltros();
     document.querySelectorAll("[data-producto]").forEach(prepararDetalle);
+    document.querySelectorAll("[data-producto]").forEach(b => ponerFoto(b.closest(".producto").querySelector(".producto-img"), b));
     // Sincronizar el catalogo con PostgreSQL
     async function cargarCatalogo() {
         try {
@@ -675,6 +702,10 @@
                 boton.dataset.producto = producto.nombre;
                 boton.dataset.precio = String(producto.precio);
                 boton.dataset.stock = String(producto.stock);
+                boton.dataset.imagen = producto.imagen_url || '';
+                ponerFoto(tarjeta.querySelector('.producto-img'), boton);
+                const foto = tarjeta.querySelector('.foto-producto');
+                if (foto) foto.alt = producto.nombre;
 
                 // Ajustar las cantidades guardadas al stock disponible
                 const idCarrito = boton.dataset.id;
